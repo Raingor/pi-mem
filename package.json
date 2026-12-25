@@ -1,5 +1,5 @@
 {
-  "name": "pi-mem",
+  "name": "@raingor/pi-mem",
   "version": "0.1.0",
   "description": "Persistent cross-session memory for Pi: captures session activity into structured observations, compresses them, stores them in local SQLite/FTS5, injects project context, and exposes progressive-disclosure recall tools (inspired by claude-mem).",
   "type": "module",
@@ -43,6 +43,9 @@
     "@types/node": "^24.0.0",
     "typebox": "^1.4.12",
     "typescript": "^5.9.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "node": ">=22.19.0"
