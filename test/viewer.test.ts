@@ -47,7 +47,7 @@ test("viewer serves escaped HTML, search, detail and JSON API on loopback", asyn
     assert.match(indexRes.headers.get("content-type") ?? "", /text\/html/);
     assert.equal(indexRes.headers.get("x-content-type-options"), "nosniff");
     const html = await indexRes.text();
-    assert.ok(html.includes("pi-mem memory viewer"));
+    assert.ok(html.includes("pi-mem") && html.includes("memory viewer"));
     assert.ok(!html.includes("<script>alert(1)</script>"));
     assert.ok(!html.includes("#observations"));
     assert.ok(!html.includes("#projects"));
@@ -85,17 +85,19 @@ test("viewer serves escaped HTML, search, detail and JSON API on loopback", asyn
     const projectsRes = await fetch(handle.url + "/projects");
     assert.equal(projectsRes.status, 200);
     const projectsHtml = await projectsRes.text();
-    assert.ok(projectsHtml.includes("Browse memory by project"));
+    assert.ok(projectsHtml.includes("項目"));
     assert.ok(projectsHtml.includes('href="/projects" aria-current="page"'));
     assert.ok(projectsHtml.includes("/observations?project=%2Fwork%2Fapp"));
     assert.ok(projectsHtml.includes("/observations?project=%2Fwork%2Fother"));
+    assert.ok(projectsHtml.includes('title="/work/app"'));
 
     const apiPageRes = await fetch(handle.url + "/api");
     assert.equal(apiPageRes.status, 200);
     const apiPageHtml = await apiPageRes.text();
-    assert.ok(apiPageHtml.includes("JSON API"));
+    assert.ok(apiPageHtml.includes("API"));
     assert.ok(apiPageHtml.includes('href="/api" aria-current="page"'));
     assert.ok(apiPageHtml.includes("/api/observations"));
+    assert.ok(apiPageHtml.includes("/fragment/observation/:id"));
 
     const detailRes = await fetch(handle.url + "/observation/1");
     assert.equal(detailRes.status, 200);
@@ -132,6 +134,73 @@ test("viewer serves escaped HTML, search, detail and JSON API on loopback", asyn
 
     const head = await fetch(handle.url + "/", { method: "HEAD" });
     assert.equal(head.status, 200);
+  } finally {
+    await handle.close();
+    store.close();
+  }
+});
+
+test("viewer sidebar, overview, filters, grouping and drawer use real data", async () => {
+  const store = new MemoryStore(":memory:");
+  const now = Date.now();
+  store.upsertSession("s1", "/work/a", "workspace", "/work/a", now - 1000);
+  store.insertPrompt("s1", "/work/a", 1, "原始用戶指令 <secret>", now - 900);
+  store.insertObservation({
+    session_id: "s1", project: "/work/a", project_name: "workspace", prompt_number: 1,
+    type: "bugfix", title: "Same title / 相同標題", narrative: "總結後嘅記憶內容",
+    facts: ["<b>逐字事實</b>"], files_read: ["src/a.ts"], source: "auto", created_at: now - 500,
+  });
+  store.insertObservation({
+    session_id: "s1", project: "/work/a", project_name: "workspace", prompt_number: 1,
+    type: "bugfix", title: "Same title / 相同標題", narrative: "相近記錄第二條",
+    created_at: now - 400,
+  });
+  store.insertObservation({
+    session_id: "s2", project: "/Users/mac/.codync/bots/a632cd99-0f19/workspace", project_name: "workspace", prompt_number: 1,
+    type: "note", title: "另一個同名項目", narrative: "different", created_at: now - 300,
+  });
+  store.insertObservation({
+    session_id: "s3", project: "/Users/mac/.codync/bots/d550126a-4fa7/workspace", project_name: "workspace", prompt_number: 1,
+    type: "note", title: "第二個同名項目", narrative: "different2", created_at: now - 200,
+  });
+  const handle = await startViewer(store, { port: 0 });
+  try {
+    const home = await (await fetch(handle.url + "/")).text();
+    assert.ok(home.includes('class="sidebar"'));
+    for (const label of ["總覽", "記憶", "項目", "API"]) assert.ok(home.includes(`>${label}<`));
+    assert.ok(home.includes("今日新增"));
+    assert.ok(home.includes("各項目記憶分佈"));
+    assert.ok(home.includes("摘要 / 合併狀態"));
+    assert.ok(home.includes("…/a632cd99/workspace"));
+    assert.ok(home.includes("…/d550126a/workspace"));
+    assert.ok(home.includes("title=\"/Users/mac/.codync/bots/a632cd99-0f19/workspace\""));
+
+    const list = await (await fetch(handle.url + "/observations")).text();
+    assert.ok(list.includes('name="q"') && list.includes('name="project"') && list.includes('name="date"') && list.includes('name="type"') && list.includes('name="source"'));
+    assert.ok(list.includes("×2 相近記錄"));
+    assert.ok(list.includes("data-group-toggle"));
+    assert.ok(!list.includes("hero-band"));
+    const json = (await (await fetch(handle.url + "/api/observations")).json()) as { observations: Array<{ id: number }> };
+    assert.deepEqual(json.observations.map((o) => o.id), [4, 3, 2, 1]); // time desc
+
+    const filtered = await (await fetch(handle.url + "/observations?type=note&source=auto&date=today")).text();
+    assert.ok(filtered.includes("另一個同名項目"));
+    assert.ok(!filtered.includes("Same title"));
+
+    const fragment = await (await fetch(handle.url + "/fragment/observation/1")).text();
+    assert.ok(fragment.includes("記憶摘要"));
+    assert.ok(fragment.includes("總結後嘅記憶內容"));
+    assert.ok(fragment.includes("&lt;b&gt;逐字事實&lt;/b&gt;") && !fragment.includes("<b>逐字事實"));
+    assert.ok(fragment.includes("src/a.ts"));
+    assert.ok(fragment.includes("<details class=\"raw-details\">"));
+    assert.ok(fragment.includes("原始用戶指令 &lt;secret&gt;"));
+    assert.ok(!/\d{4}-\d{2}-\d{2} \d{2}:\d{2}Z/.test(fragment)); // local time, not UTC suffix
+
+    const projects = await (await fetch(handle.url + "/projects")).text();
+    assert.ok(projects.includes("未合併"));
+    assert.ok(projects.includes("/Users/mac/.codync/bots/a632cd99-0f19/workspace"));
+    assert.ok(projects.includes("…/d550126a/workspace"));
+    assert.ok(!projects.includes("band-navy"));
   } finally {
     await handle.close();
     store.close();

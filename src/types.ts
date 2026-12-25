@@ -89,6 +89,7 @@ export interface SearchQuery {
   limit?: number;
   type?: ObservationType | string;
   project?: string;
+  source?: "auto" | "manual";
   sessionId?: string;
   sinceMs?: number;
   untilMs?: number;

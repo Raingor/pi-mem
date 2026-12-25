@@ -313,6 +313,22 @@ export class MemoryStore {
     };
   }
 
+  getPrompt(sessionId: string, promptNumber: number): PromptRecord | null {
+    this.assertOpen();
+    const row = this.db
+      .prepare("SELECT * FROM prompts WHERE session_id = ? AND prompt_number = ?")
+      .get(sessionId, promptNumber) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    return {
+      id: Number(row.id),
+      session_id: String(row.session_id),
+      project: String(row.project),
+      prompt_number: Number(row.prompt_number),
+      text: String(row.text),
+      created_at: Number(row.created_at),
+    };
+  }
+
   countPrompts(sessionId: string): number {
     this.assertOpen();
     const row = this.db.prepare("SELECT COUNT(*) AS c FROM prompts WHERE session_id = ?").get(sessionId) as
@@ -473,6 +489,10 @@ export class MemoryStore {
       clauses.push(`${alias}.session_id = ?`);
       params.push(q.sessionId);
     }
+    if (q.source) {
+      clauses.push(`${alias}.source = ?`);
+      params.push(q.source);
+    }
     if (q.sinceMs !== undefined) {
       clauses.push(`${alias}.created_at >= ?`);
       params.push(q.sinceMs);
@@ -514,7 +534,7 @@ export class MemoryStore {
 
   searchObservations(query: SearchQuery): Observation[] {
     this.assertOpen();
-    const limit = Math.max(1, Math.min(query.limit ?? 10, 100));
+    const limit = Math.max(1, Math.min(query.limit ?? 10, 500));
     const text = (query.query ?? "").trim();
     const filters = this.buildFilters(query);
     if (!text) {
@@ -606,6 +626,15 @@ export class MemoryStore {
   }
 
   // ── Stats / projects / export / import ────────────────────────────────────
+
+  /** Exact count of observations created at or after sinceMs (no result limit). */
+  countObservationsSince(sinceMs: number): number {
+    this.assertOpen();
+    const row = this.db.prepare("SELECT COUNT(*) AS c FROM observations WHERE created_at >= ?").get(sinceMs) as
+      | { c: number }
+      | undefined;
+    return Number(row?.c ?? 0);
+  }
 
   stats(project?: string): MemoryStats {
     this.assertOpen();

@@ -16,7 +16,7 @@
 - **隐私保护**：存储前剥离 `<private>...</private>`（支持嵌套与未闭合标签），脱敏常见密钥、Bearer token、JWT、URL 凭据、密码赋值与私钥块；支持项目/工具排除。
 - **斜杠命令 `/mem`**：`status`、`search`、`recent`、`timeline`、`show`、`remember`、`forget`、`export`、`import`、`compress`、`doctor`、`rebuild`、`projects`、`viewer`、`enable`、`disable`。
 - **命令行 `pi-mem`**：不启动 Pi 也能检索、导出、导入、写记忆、启动 viewer。
-- **只读本地 Viewer**：`/mem viewer` 或 `pi-mem viewer` 启动仅监听 `127.0.0.1` 的网页，可搜索/浏览 observation（HTML 全量转义）。三个板块各为独立页面：`/`（首页与 AI 合并摘要）、`/observations`（搜索与索引）、`/projects`（项目索引）、`/api`（JSON 接口说明）；旧的 `/?q=` 与 `/?project=` 会 303 跳转到 `/observations`。插件首次启动会自动在后台启动 Viewer 并提示 `pi-mem: Viewer 可以通过 http://127.0.0.1:37788/ 访问（只读，仅本机）`；端口被占用时复用已有 pi-mem Viewer 或提示用 `/mem viewer <port>` 换端口。
+- **只读本地 Viewer**：`/mem viewer` 或 `pi-mem viewer` 启动仅监听 `127.0.0.1` 的高密度工具界面（白底 + 红色点缀，HTML 全量转义）。左侧固定栏含總覽／記憶／項目／API 与各项目记忆数（同名项目以短路径区分）；`/` 总览显示真实统计、项目分布与 AI 合并状态；`/observations` 单行筛选（关键词、项目、日期、类型、来源）、时间倒序、相近记录折叠分组，点任一行在右侧抽屉看总结记忆、事实、文件与默认折叠的原始指令（本地时区）；`/projects` 紧凑项目列表（完整路径在 tooltip）；`/api` JSON 接口说明。旧的 `/?q=` 与 `/?project=` 会 303 跳转到 `/observations`。插件首次启动会自动在后台启动 Viewer 并提示 `pi-mem: Viewer 可以通过 http://127.0.0.1:37788/ 访问（只读，仅本机）`；端口被占用时复用已有 pi-mem Viewer 或提示用 `/mem viewer <port>` 换端口。
 - **Pi 包规范**：`package.json` 声明 `pi-package` 关键字与 `pi.extensions` manifest，宿主包放在 `peerDependencies`。
 
 ### 与 claude-mem 的对应关系
